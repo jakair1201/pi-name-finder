@@ -1,0 +1,18 @@
+    # ---- Pi Name Finder (paste inside the :80 { … } block, above the final `handle {`) ----
+    redir /pi /pi/ 308
+
+    # JSON API: /pi/api/search -> pi-api:3001/api/search
+    handle /pi/api/* {
+        uri strip_prefix /pi
+        reverse_proxy pi-api:3001
+    }
+
+    # React app: real files if they exist, otherwise index.html so React Router can
+    # handle links like /pi/find/42 and /pi/hall
+    handle /pi/* {
+        uri strip_prefix /pi
+        header Cache-Control "no-cache"
+        root * /srv-pi
+        try_files {path} /index.html
+        file_server
+    }

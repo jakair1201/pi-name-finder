@@ -1,0 +1,34 @@
+# Add these two services under `services:` in ~/site/compose.yaml on the web VM,
+# add `pi_db:` under its `volumes:`, and add the extra Caddy volume shown at the bottom.
+services:
+  pi-db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pi
+      POSTGRES_USER: pi
+      POSTGRES_PASSWORD: ${PI_DB_PASSWORD}        # set in ~/site/.env
+    volumes:
+      - pi_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pi -d pi"]
+      interval: 5s
+      retries: 10
+
+  pi-api:
+    build: ./pi-name-finder
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://pi:${PI_DB_PASSWORD}@pi-db:5432/pi
+      DIGITS_DIR: /data
+    volumes:
+      - ./pi-data:/data:ro                          # pi.txt, e.txt, sqrt2.txt from y-cruncher
+    depends_on:
+      pi-db:
+        condition: service_healthy
+
+volumes:
+  pi_db:
+
+# …and in the existing caddy service, add this line under `volumes:`
+#   - ./pi-name-finder/client/dist:/srv-pi:ro
