@@ -45,3 +45,16 @@ test('digits mode strips separators and enforces 64 digits', () => {
 });
 
 test('unknown mode', () => assert.throws(() => encode('emoji', 'x'), InputError));
+
+test('names in base 26 are the letters themselves', () => {
+  const n = encodeName('James', 26);
+  assert.equal(n.digits, 'james');
+  assert.deepEqual(n.units.map(u => u.digits), ['j', 'a', 'm', 'e', 's']);
+  assert.deepEqual(n.chain.map(c => c.digits), ['j', 'ja', 'jam', 'jame']);
+  assert.equal(encode('name', 'José', 26).digits, 'jose');
+});
+
+test('only names can be searched in the base-26 constants', () => {
+  assert.throws(() => encode('birthday', '1999-12-31', 26), InputError);
+  assert.throws(() => encode('digits', '1234', 26), InputError);
+});

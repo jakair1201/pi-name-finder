@@ -19,7 +19,8 @@ cp .env.example .env              # set DATABASE_URL to your local Postgres
 npm run migrate                   # create the schema
 pip install gmpy2                 # only needed for the dev digit generator
 python3 scripts/make-digits.py 10000000   # 10M digits of π, e, √2 → data/ (~30 s)
-npm run seed                      # bulk-load them with COPY
+for c in pi e sqrt2; do python3 scripts/to-base26.py data/$c.txt data/$c-letters.txt; done   # same in base 26
+npm run seed                      # bulk-load them all with COPY
 npm run server-dev                # Express API on :3001
 npm run client-dev                # React app on http://localhost:5173/pi/
 npm test                          # unit + integration tests
@@ -29,10 +30,22 @@ Vite forwards `/pi/api/*` to Express with `/pi` removed, the same thing Caddy do
 
 ## How it works
 
+### Names are searched in π written in base 26
+π doesn't have to be written in base 10. In base 26 each digit after the point counts 26ths, and the 26 possible
+digits can be written as the letters a=0, b=1 … z=25, so π = `d.drsqlolyrtrodnlhnq…`. A name is then just a string of
+base-26 digits and is searched for letter for letter, with no encoding. `scripts/to-base26.py` converts y-cruncher's
+decimal output with GMP (N decimal digits → N·log₂₆10 ≈ 0.707·N letters); it's checked against an independent mpmath
+computation. Base 26 is the most efficient way to spell with digits: a 5-letter name first appears around letter
+26⁵ ≈ 12M, where the old a=01…z=26 encoding needed 10 decimal digits (~10¹⁰).
+
+The letter versions are their own rows in `constants` (`pi-letters`, `e-letters`, `sqrt2-letters`, `radix = 26`,
+same `family` as the decimal one). Name searches go to them when they're loaded and fall back to the old encoding
+when they aren't.
+
 ### Encoding (`server/encode.js`)
-| Mode | Example | Digits | Fallbacks if not found |
+| Mode | Example | Searched for | Fallbacks if not found |
 |---|---|---|---|
-| Name | "Abby" | `01020225` | prefixes by letter: "a", "ab", "abb" |
+| Name | "Abby" | `abby` in base 26 (or `01020225` in decimal) | prefixes by letter: "a", "ab", "abb" |
 | Birthday | Dec 31 1999 | `12311999` | `123199`, then `1231` |
 | Any number | 867-5309 | `8675309` | prefixes by digit |
 
@@ -92,13 +105,17 @@ The app runs next to the existing website on the `web` VM. Caddy serves the Reac
 
 ### 1. Generate the digits (TRIGKEY)
 Download y-cruncher (<https://www.numberworld.org/y-cruncher/>), run it, choose **Custom Compute**, pick the constant (Pi, e, Sqrt(2)), set the decimal digits (e.g. 100,000,000), and turn hex output off. 100M digits takes a minute or two. Rename the outputs to `pi.txt`, `e.txt` and `sqrt2.txt`.
+Then make the base-26 versions (needs `sudo apt install python3-gmpy2`; about 2–3× the input file size in RAM):
+```bash
+for c in pi e sqrt2; do python3 scripts/to-base26.py $c.txt $c-letters.txt; done
+```
 
 ### 2. Copy everything to `web`
 From the Mac (after `npm install`):
 ```bash
 npm run build      # React → client/dist
 rsync -av --exclude node_modules --exclude data --exclude .env ~/school/personalProjects/pi-name-finder/ web:~/site/pi-name-finder/
-rsync -av pi.txt e.txt sqrt2.txt web:~/site/pi-data/
+rsync -av pi.txt e.txt sqrt2.txt *-letters.txt web:~/site/pi-data/
 ```
 
 ### 3. Wire it into `~/site`

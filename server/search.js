@@ -1,21 +1,25 @@
 // Finding a digit string in a constant.
 //
-//   1–6 digits  → one lookup in first_occurrence (all 1,000,000 six-digit strings are precomputed)
-//   7–64 digits → scan digit_chunks in order and stop at the first chunk containing it
+// Decimal constants:  1–6 digits  → one lookup in first_occurrence (all 1,000,000 six-digit strings are precomputed)
+// Base-26 constants:  1–4 letters → one lookup (all 456,976 four-letter strings are precomputed)
+// Anything longer (up to 64)      → scan digit_chunks in order and stop at the first chunk containing it
 //
-// Positions are 1-based: position 1 is the first digit after the decimal point.
+// Positions are 1-based: position 1 is the first digit (or letter) after the point.
 import { pool } from './db.js';
 
 export const CHUNK = 1000;     // new digits per digit_chunks row
 export const OVERLAP = 63;     // extra digits repeated from the next row, so matches never straddle rows
 const BATCH = 2_000_000;       // digits checked per query while scanning
 
+// Length of the strings precomputed in first_occurrence: 10^6 decimal patterns, 26^4 letter patterns
+export const lookupLen = constant => (constant.radix === 26 ? 4 : 6);
+
 // start_pos of the row that contains `pos`
 export const chunkStart = pos => 1 + Math.floor((Math.max(1, pos) - 1) / CHUNK) * CHUNK;
 
 // First position of `digits` at or after the row containing `fromPos`; null if not loaded.
 export async function findFirst(constant, digits, fromPos = 1, db = pool) {
-  if (digits.length <= 6) {
+  if (digits.length <= lookupLen(constant)) {
     const { rows } = await db.query(
       `SELECT min(position) AS position FROM first_occurrence
         WHERE constant_id = $1 AND pattern LIKE $2`,
@@ -46,8 +50,8 @@ export async function searchEncoded(constant, enc, db = pool) {
     // Total work ≈ one scan up to the final match.
     const ladder = [...enc.chain, { label: null, digits: enc.digits }];
     let pos = 1, best = null;
-    // everything up to 6 digits is a cheap lookup: jump straight to the longest of those
-    const startAt = Math.max(0, ladder.findLastIndex(s => s.digits.length <= 6));
+    // everything up to lookupLen is a cheap lookup: jump straight to the longest of those
+    const startAt = Math.max(0, ladder.findLastIndex(s => s.digits.length <= lookupLen(constant)));
     for (let i = startAt; i < ladder.length; i++) {
       const p = await findFirst(constant, ladder[i].digits, pos, db);
       if (p == null) {

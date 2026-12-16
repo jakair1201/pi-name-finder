@@ -16,6 +16,7 @@ export default function App() {
             <NavLink to="/hall">Hall of Names</NavLink>
             <NavLink to="/stats">Stats</NavLink>
             <NavLink to="/math">The Math</NavLink>
+            <a href="/" className="home" title="Back to James's main site">← James.</a>
           </div>
         </nav>
       </header>

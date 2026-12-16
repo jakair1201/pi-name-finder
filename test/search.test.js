@@ -41,3 +41,22 @@ test('a name that is too long returns the longest prefix that is found', { skip 
   assert.ok(r.partial && 'jameson'.startsWith(r.partial.label));
   assert.equal(await findFirst(pi, r.partial.digits), r.partial.position);
 });
+
+// π in base 26 (a=0 … z=25): d.drsqlolyrtrodnlhnq… (checked against mpmath, see scripts/to-base26.py)
+const pl = (await pool.query("SELECT * FROM constants WHERE slug = 'pi-letters'")).rows[0];
+const skipL = !pl?.digit_count && 'π letters not loaded (run scripts/to-base26.py, then npm run seed)';
+
+test('π in base 26: known letters and positions', { skip: skipL }, async () => {
+  assert.equal((await digitWindow(pl, 1, 18)).digits, 'drsqlolyrtrodnlhnq');
+  assert.equal(await findFirst(pl, 'drsq'), 1);                 // 4 letters: first_occurrence lookup
+  assert.equal(await findFirst(pl, 'drsqlolyrt'), 1);           // longer: chunk scan
+  assert.equal(await findFirst(pl, 'rtro'), 9);
+});
+
+test('π in base 26: names are found letter for letter', { skip: skipL }, async () => {
+  const r = await searchEncoded(pl, encode('name', 'abby', 26));
+  assert.ok(r.position > 0);
+  assert.equal((await digitWindow(pl, r.position, 4)).digits, 'abby');
+  const { digits } = await digitWindow(pl, 995, 12);            // straddles a row boundary
+  assert.equal(await findFirst(pl, digits), 995);
+});

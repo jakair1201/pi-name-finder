@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { pool } from '../db.js';
 import { encode, InputError } from '../encode.js';
 import { searchEncoded } from '../search.js';
-import { constantBySlug, publicConstant } from '../constants.js';
+import { constantBySlug, lettersOf, publicConstant } from '../constants.js';
 import { rateLimit, oneAtATime } from '../limits.js';
 
 const router = Router();
@@ -23,14 +23,18 @@ export function searchJson(row, constant) {
 }
 
 // POST /api/search  { mode: 'name'|'birthday'|'digits', input: '...', constant: 'pi'|'e'|'sqrt2' }
+// Names go to the base-26 (letters) version of the constant when it's loaded; everything else
+// searches the decimal digits.
 router.post('/search', rateLimit(30), async (req, res) => {
   const { mode, input, constant: slug = 'pi' } = req.body || {};
-  const constant = await constantBySlug(slug);
+  let constant = await constantBySlug(slug);
   if (!constant) return res.status(400).json({ error: `Unknown constant "${slug}".` });
+  if (mode === 'name') constant = (await lettersOf(constant.family)) || (await constantBySlug(constant.family));
+  else if (constant.radix !== 10) constant = await constantBySlug(constant.family);
   if (!constant.digit_count) return res.status(503).json({ error: `No digits of ${constant.symbol} are loaded yet.` });
 
   let enc;
-  try { enc = encode(mode, input); }
+  try { enc = encode(mode, input, constant.radix); }
   catch (e) { if (e instanceof InputError) return res.status(400).json({ error: e.message }); throw e; }
 
   // Same search since the digits were last loaded? Reuse its answer instead of scanning again.
@@ -70,7 +74,7 @@ router.get('/searches/:id', async (req, res) => {
   const constant = (await pool.query('SELECT * FROM constants WHERE id = $1', [row.constant_id])).rows[0];
   const units = (() => { try { return (row.mode === 'birthday'
       ? encode('birthday', row.input_text.replace(/^(\d\d)\/(\d\d)\/(\d{4})$/, '$3-$1-$2'))
-      : encode(row.mode, row.input_text)).units; } catch { return null; } })();
+      : encode(row.mode, row.input_text, constant.radix)).units; } catch { return null; } })();
   res.json({ ...searchJson(row, constant), units });
 });
 

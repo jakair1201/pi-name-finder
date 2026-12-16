@@ -13,13 +13,16 @@ router.get('/', async (req, res) => {
                   FROM searches`),
     pool.query(`SELECT min(input_text) AS name, count(*)::int AS times
                   FROM searches WHERE mode = 'name'
-                 GROUP BY digit_string ORDER BY times DESC, name LIMIT 10`),
-    pool.query(`SELECT DISTINCT ON (length(digit_string), digit_string)
-                       s.id, s.input_text AS name, length(s.digit_string) / 2 AS letters, s.position, c.symbol
-                  FROM searches s JOIN constants c ON c.id = s.constant_id
-                 WHERE s.mode = 'name' AND s.position IS NOT NULL
-                 ORDER BY length(digit_string) DESC, digit_string, s.position LIMIT 10`),
-    pool.query(`SELECT s.id, s.input_text AS input, s.mode, s.position, s.partial_match, c.symbol, s.created_at
+                 GROUP BY lower(input_text) ORDER BY times DESC, name LIMIT 10`),
+    pool.query(`SELECT * FROM (
+                  SELECT DISTINCT ON (lower(s.input_text))
+                         s.id, s.input_text AS name, s.position, c.symbol, c.radix,
+                         length(s.digit_string) / CASE c.radix WHEN 26 THEN 1 ELSE 2 END AS letters
+                    FROM searches s JOIN constants c ON c.id = s.constant_id
+                   WHERE s.mode = 'name' AND s.position IS NOT NULL
+                   ORDER BY lower(s.input_text), s.position) n
+                 ORDER BY letters DESC, position LIMIT 10`),
+    pool.query(`SELECT s.id, s.input_text AS input, s.mode, s.position, s.partial_match, c.symbol, c.radix, s.created_at
                   FROM searches s JOIN constants c ON c.id = s.constant_id
                  ORDER BY s.id DESC LIMIT 10`),
     pool.query(`SELECT s.id, s.input_text AS input, s.mode, s.partial_match, c.symbol, s.created_at
