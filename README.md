@@ -2,9 +2,12 @@
 
 **CS 2610 Final Project · Jameson Irwin (solo) · Submission: Hosted**
 
-Find your name, your birthday or any number in the digits of π, e and √2. Names are encoded a=01 … z=26 ("james" → `1001130519`), and the app finds the first position where that digit string appears. When the whole string isn't in the loaded digits, it shows the longest part that is. Every search is saved, which powers a public Hall of Names and a Stats page.
+Find your name, your birthday or any number in the digits of π, e and √2. Names are searched letter for letter in each constant written in **base 26** (a=0 … z=25, so π = `d.drsqlolyrtrodnlhnq…`); birthdays and numbers are searched in the ordinary decimal digits. The app finds the first position where the string appears, and when the whole string isn't in the loaded digits, it shows the longest part that is. Every search is saved, which powers a public Hall of Names and a Stats page.
 
-- **Live:** `https://<your-funnel-host>.ts.net/pi/`
+Loaded: 1,000,000,000 decimal digits of π (706,727,084 base-26 letters), plus 100,000,000 digits each of e and √2 (70,672,701 letters each).
+
+- **Live:** https://web.tail592aae.ts.net/pi/
+- **Code:** https://github.com/jakair1201/pi-name-finder
 - **Stack:** React SPA (Vite + React Router) → Express JSON API → PostgreSQL, in Docker Compose on a Proxmox homelab VM, behind Caddy.
 
 ---
